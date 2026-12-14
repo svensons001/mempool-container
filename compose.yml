@@ -1,0 +1,77 @@
+services:
+  web:
+    image: mempool/frontend:latest
+    user: "1000:1000"
+    restart: unless-stopped
+    stop_grace_period: 1m
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      FRONTEND_HTTP_PORT: "8080"
+      BACKEND_MAINNET_HTTP_HOST: api
+    command: ["./wait-for", "db:3306", "--timeout=720", "--", "nginx", "-g", "daemon off;"]
+    ports:
+      - "${MEMPOOL_BIND_ADDRESS:-127.0.0.1}:${MEMPOOL_HTTP_PORT:-8080}:8080"
+
+  api:
+    image: mempool/backend:latest
+    user: "1000:1000"
+    restart: unless-stopped
+    stop_grace_period: 1m
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MEMPOOL_BACKEND: "${MEMPOOL_BACKEND:-electrum}"
+      ELECTRUM_HOST: "${ELECTRUM_HOST:-electrumx}"
+      ELECTRUM_PORT: "${ELECTRUM_PORT:-50001}"
+      ELECTRUM_TLS_ENABLED: "${ELECTRUM_TLS_ENABLED:-false}"
+      CORE_RPC_HOST: "${CORE_RPC_HOST:-bitcoin}"
+      CORE_RPC_PORT: "${CORE_RPC_PORT:-8332}"
+      CORE_RPC_USERNAME: "${CORE_RPC_USERNAME:?Set CORE_RPC_USERNAME in .env}"
+      CORE_RPC_PASSWORD: "${CORE_RPC_PASSWORD:?Set CORE_RPC_PASSWORD in .env}"
+      CORE_RPC_TIMEOUT: "60000"
+      ZMQ_BLOCK: "${ZMQ_BLOCK:-tcp://bitcoin:28332}"
+      ZMQ_TRANSACTION: "${ZMQ_TRANSACTION:-tcp://bitcoin:28333}"
+      DATABASE_ENABLED: "true"
+      DATABASE_HOST: db
+      DATABASE_DATABASE: mempool
+      DATABASE_USERNAME: mempool
+      DATABASE_PASSWORD: "${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}"
+      STATISTICS_ENABLED: "${STATISTICS_ENABLED:-true}"
+      LIGHTNING_ENABLED: "${LIGHTNING_ENABLED:-false}"
+      LIGHTNING_BACKEND: "${LIGHTNING_BACKEND:-lnd}"
+      LND_REST_API_URL: "${LND_REST_API_URL:-https://lnd:8080}"
+      LND_TLS_CERT_PATH: /run/lnd/tls.cert
+      LND_MACAROON_PATH: /run/lnd/readonly.macaroon
+    command: ["./wait-for-it.sh", "db:3306", "--timeout=720", "--strict", "--", "./start.sh"]
+    volumes:
+      - ./data:/backend/cache
+      # Optional LND integration: uncomment and configure these host paths.
+      # - ${LND_TLS_CERT_FILE:?Set LND_TLS_CERT_FILE}/:/run/lnd/tls.cert:ro
+      # - ${LND_READONLY_MACAROON_FILE:?Set LND_READONLY_MACAROON_FILE}/:/run/lnd/readonly.macaroon:ro
+
+  db:
+    image: mariadb:10.5.21
+    user: "1000:1000"
+    restart: unless-stopped
+    stop_grace_period: 1m
+    environment:
+      MYSQL_DATABASE: mempool
+      MYSQL_USER: mempool
+      MYSQL_PASSWORD: "${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}"
+      MYSQL_ROOT_PASSWORD: "${DATABASE_ROOT_PASSWORD:?Set DATABASE_ROOT_PASSWORD in .env}"
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - ./mysql/data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u mempool -p\"${MYSQL_PASSWORD}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+networks:
+  default:
+    name: "${DOCKER_NETWORK:-bitcoin}"
+    external: true
