@@ -5,7 +5,7 @@ A small, neutral Compose wrapper for self-hosting the Mempool visualizer with a 
 ## Upstream and licensing
 
 - Mempool application: [mempool/mempool](https://github.com/mempool/mempool), published by the Mempool Open Source Project under **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**. This repository does not redistribute or relicense that application.
-- This repository's original deployment-template files are Copyright (c) Sven Hotzkow and licensed under the MIT License in [`LICENSE`](LICENSE).
+- This repository's original deployment-template files are Copyright (c) Sven Hotzkow and licensed under the PolyForm Noncommercial License 1.0.0 in [`LICENSE`](LICENSE).
 - Container images (`mempool/frontend`, `mempool/backend`, MariaDB) remain governed by their respective publishers' terms.
 
 ## What is included
